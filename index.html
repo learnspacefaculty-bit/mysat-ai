@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MySat Ground Station · Mission AI</title>
+<style>
+:root{color-scheme:dark;
+  --bg:#0d1113;--panel:#141a1d;--panel2:#10161a;--ink:#dce3e6;--quiet:#8c989e;--line:#28323a;
+  --accent:#f0a500;--good:#3fb950;--bad:#f2564b;--cloud:#ff3db4;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+header{border-bottom:1px solid var(--line);background:var(--panel2)}
+.top{max-width:1100px;margin:0 auto;padding:14px max(4vw,16px) 0;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top .sys{font:600 12px/1 var(--mono);letter-spacing:.14em;color:var(--quiet);text-transform:uppercase}
+.top .ver{font:12px/1 var(--mono);color:var(--quiet)}
+.head{max-width:1100px;margin:0 auto;padding:6px max(4vw,16px) 0}
+header h1{margin:0;font-size:clamp(24px,3vw,30px);font-weight:600;letter-spacing:-.01em}
+header p{margin:4px 0 14px;color:var(--quiet);max-width:75ch;font-size:15px}
+.tabs{display:flex;gap:0;flex-wrap:wrap;max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+.tabs button{font:600 13px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;min-height:44px;padding:12px 18px;border:0;border-bottom:2px solid transparent;background:none;color:var(--quiet);cursor:pointer}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+main{max-width:1100px;margin:0 auto;padding:22px max(4vw,16px) 64px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:clamp(16px,2.4vw,22px);margin:0 0 14px}
+.step{display:block;margin:0 0 8px}
+.num{display:block;font:600 11px/1 var(--mono);letter-spacing:.14em;color:var(--accent);margin:0 0 6px}
+.num::before{content:"STEP 0"}
+h2{margin:0;font-size:19px;font-weight:600;line-height:1.25}
+.hint{color:var(--quiet);margin:4px 0 12px;font-size:15px}
+.drop{display:block;border:1px dashed #3b4851;border-radius:4px;padding:20px;text-align:center;cursor:pointer;background:var(--panel2)}
+.drop:hover,.drop.over{border-color:var(--accent)}
+.drop b{display:block;font-size:16px;font-weight:600}.drop .hint{display:block;margin:6px 0 0;font-family:var(--mono);font-size:13px}
+button.go,label.go{font:inherit;font-weight:600;min-height:40px;padding:8px 16px;border-radius:3px;border:0;background:var(--accent);color:#111;cursor:pointer;display:inline-block}
+button.soft{font:inherit;font-size:15px;min-height:40px;padding:8px 14px;border-radius:3px;border:1px solid #3b4851;background:transparent;color:var(--ink);cursor:pointer}
+button.soft:hover{border-color:var(--quiet)}
+button.soft[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+button:focus-visible,label.go:focus-within,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=range]{width:100%;accent-color:var(--accent);height:30px}
+select{font:inherit;font-size:15px;min-height:40px;padding:6px 8px;border-radius:3px;border:1px solid #3b4851;background:var(--panel2);color:var(--ink)}
+label:not(.drop) b{font-family:var(--mono);font-weight:600;color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--quiet);font:600 11px/1.4 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+caption{font-size:14px}
+.verdict{border-left:3px solid;border-radius:2px;padding:10px 14px;font:600 14px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;margin:12px 0;background:var(--panel2)}
+.verdict.ok{border-color:var(--good);color:var(--good)}
+.verdict.no{border-color:var(--bad);color:var(--bad)}
+.verdict small{display:block;font:400 15px/1.45 "Segoe UI",system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--ink);margin-top:4px}
+.fig{position:relative;height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;font-family:var(--mono)}
+.big{font:600 clamp(34px,5vw,48px)/1 var(--mono)}
+canvas{width:100%;height:auto;border-radius:2px;display:block;background:#000;border:1px solid var(--line)}
+.pics figure{margin:0}.pics figcaption{color:var(--quiet);font:12px/1.4 var(--mono);margin-top:6px;text-transform:uppercase;letter-spacing:.06em}
+.hidden{display:none}
+.key{display:inline-block;width:10px;height:10px;border-radius:1px;margin-right:6px;vertical-align:0}
+.scroll{overflow-x:auto}
+details summary{cursor:pointer}
+.note{border-left:2px solid var(--line);padding-left:12px;color:var(--quiet);font-size:15px}
+.note b{color:var(--ink)}
+@media(max-width:600px){table{font-size:13px}.tabs button{flex:1}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><span class="sys">MySat Ground Station</span><span class="ver">AI tools · v1.1</span></div>
+  <div class="head"><h1>Mission AI</h1>
+  <p>The AI checks what your satellite sends down and points out what needs attention. Your team decides what to do.</p></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-tel" aria-selected="true" aria-controls="pane-tel">Telemetry AI</button>
+    <button role="tab" id="tab-img" aria-selected="false" aria-controls="pane-img">Cloud AI</button>
+  </div>
+</header>
+
+<main>
+<!-- ================= TELEMETRY ================= -->
+<section id="pane-tel" role="tabpanel" aria-labelledby="tab-tel">
+  <div class="card">
+    <div class="step"><span class="num">1</span><h2>Load your mission data</h2></div>
+    <p class="hint">On the MySat dashboard: <b>Onboard data</b> → choose your file → <b>Download Selected (.csv)</b>. Then drop the file here.</p>
+    <label class="drop" id="csvDrop"><input type="file" id="csvFile" accept=".csv,text/csv"><b>Drop the CSV file here, or click to choose it</b><span class="hint" id="csvStatus">No file yet</span></label>
+    <p class="hint" style="margin:10px 0 0">No satellite data? <button class="soft" id="demoBtn" type="button">Try a practice mission</button></p>
+  </div>
+
+  <div id="telSteps" class="hidden">
+    <div class="card">
+      <div class="step"><span class="num">2</span><h2>Teach the AI what normal looks like</h2></div>
+      <p class="hint">Choose a time when nothing was happening to the satellite. The AI learns the normal value of every sensor from it.</p>
+      <div class="grid2">
+        <label>Normal starts at <b id="nAtxt"></b><input type="range" id="nA" min="0" value="0"></label>
+        <label>Normal ends at <b id="nBtxt"></b><input type="range" id="nB" min="0" value="60"></label>
+      </div>
+      <div class="scroll"><table id="learned"></table></div>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">3</span><h2>Find the unusual moments</h2></div>
+      <p class="hint">The line shows how far each reading is from normal. Above the orange alarm line, the AI raises an alert.</p>
+      <label>Alarm level: <b id="limTxt">4</b> (lower = more alerts)<input type="range" id="lim" min="2" max="10" step="0.5" value="4"></label>
+      <p class="hint" style="margin:8px 0 0"><span class="key" style="background:var(--ink)"></span>How unusual &nbsp; <span class="key" style="background:var(--accent)"></span>Alarm line &nbsp; <span class="key" style="background:var(--bad);opacity:.3"></span>Alert</p>
+      <div class="fig"><svg id="chart" role="img" aria-label="How unusual each reading is, over time"></svg></div>
+      <div id="alertBox"></div>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">4</span><h2>Look at one sensor</h2></div>
+      <select id="sensorPick" aria-label="Sensor"></select>
+      <div class="fig" style="height:200px"><svg id="sensorChart" role="img" aria-label="Sensor reading over time"></svg></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CLOUD AI ================= -->
+<section id="pane-img" role="tabpanel" aria-labelledby="tab-img" class="hidden">
+  <div class="card note">
+    <p style="margin:0">In 2020, ESA's <b>Φsat-1</b> became Europe's first satellite to use AI on board to check its Earth photos. Its AI found the clouds and threw away photos that were too cloudy, so only useful photos were sent down to Earth. Now you try the same idea.</p>
+  </div>
+
+  <div class="card">
+    <div class="step"><span class="num">1</span><h2>Bring in a photo from your satellite</h2></div>
+    <p class="hint">On the MySat dashboard, press <b>Win + Shift + S</b> and drag a box around the photo only (not the buttons: white areas look like cloud to the AI). Come back here and press <b>Ctrl + V</b>.</p>
+    <label class="drop" id="imgDrop"><input type="file" id="imgFile" accept="image/*"><b>Press Ctrl + V, drop a photo, or click to choose one</b><span class="hint" id="imgStatus">No photo yet</span></label>
+  </div>
+
+  <div id="imgSteps" class="hidden">
+    <div class="card">
+      <div class="step"><span class="num">2</span><h2>The AI finds the clouds</h2></div>
+      <p class="hint">Every pixel is sorted into <span class="key" style="background:var(--cloud)"></span><b>cloud</b> or <b>ground</b>. White and bright means cloud.</p>
+      <div class="grid2 pics">
+        <figure><canvas id="cvOrig"></canvas><figcaption>Photo from the satellite</figcaption></figure>
+        <figure><canvas id="cvMask"></canvas><figcaption>What the AI sees as cloud (pink)</figcaption></figure>
+      </div>
+      <details style="margin-top:14px"><summary><b>Teach the AI</b> (if it gets the clouds wrong)</summary>
+        <p class="hint">Choose a button, then click on the photo on the left. Click a few cloud spots and a few ground spots. The AI learns from your examples.</p>
+        <div class="row"><button class="soft" id="teachCloud" aria-pressed="false" type="button">This is cloud</button><button class="soft" id="teachGround" aria-pressed="false" type="button">This is ground</button><button class="soft" id="teachReset" type="button">Forget examples</button><span class="hint" id="teachCount"></span></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">3</span><h2>Send it to Earth, or throw it away?</h2></div>
+      <div class="grid2">
+        <div><div class="hint">Cloud cover</div><div class="big" id="cloudPct">0%</div></div>
+        <label>Throw away if clouds cover more than <b id="maxTxt">50%</b><input type="range" id="maxCloud" min="10" max="90" step="5" value="50"></label>
+      </div>
+      <div id="imgVerdict"></div>
+    </div>
+
+    <div class="card">
+      <div class="step"><span class="num">4</span><h2>Mission log</h2></div>
+      <p class="hint">Every photo you check is added here. See how much downlink the AI saves.</p>
+      <div class="scroll"><table id="photoLog"><thead><tr><th>Photo</th><th class="n">Cloud cover</th><th>AI decision</th><th class="n">Size</th></tr></thead><tbody></tbody></table></div>
+      <p id="saved" style="font-weight:600;margin:12px 0 0"></p>
+    </div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+// ---------- tabs ----------
+const tabs = [['tab-tel', 'pane-tel'], ['tab-img', 'pane-img']];
+tabs.forEach(([t]) => document.getElementById(t).addEventListener('click', () => {
+  tabs.forEach(([t2, p2]) => {
+    const on = t2 === t;
+    document.getElementById(t2).setAttribute('aria-selected', on);
+    document.getElementById(p2).classList.toggle('hidden', !on);
+  });
+}));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// =====================================================================
+// TELEMETRY AI: learn the normal range of each sensor, flag readings far outside it
+// =====================================================================
+const NAMES = {light:'Sunlight', rotation:'Rotation speed (°/s)', battery:'Battery (V)', solar:'Solar panels',
+               temperature:'Temperature (°C)', humidity:'Humidity (%)'};
+const MIN_SPREAD = {rotation:5, battery:0.05, temperature:1, humidity:3};
+let T = null;   // {rows, keys}
+
+function parseCSV(text){
+  const lines = text.trim().split(/\r?\n/);
+  const head = lines[0].split(',').map(h => h.trim());
+  const col = n => head.findIndex(h => h.toLowerCase().startsWith(n.toLowerCase()));
+  const c = {up:col('ESP32_Uptime'), temp:col('Temperature'), hum:col('Humidity'), roll:col('Roll'), pitch:col('Pitch'), yaw:col('Yaw'),
+             ph:['PH1','PH2','PH3','PH4'].map(col), bv:col('Battery_V'), sv:col('Solar_V'), sl:col('Solar_I_L'), sr:col('Solar_I_R')};
+  if (c.up < 0 || c.ph[0] < 0) throw new Error('This is not a MySat log file. Use the CSV from Onboard data.');
+  const num = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : null; };
+  const raw = [];
+  for (const line of lines.slice(1)){
+    const p = line.split(',');
+    const up = num(p[c.up]);
+    if (up === null) continue;                       // skips repeated header lines
+    const ph = c.ph.map(i => num(p[i])).filter(v => v !== null);
+    raw.push({up, light: ph.length ? ph.reduce((a, b) => a + b) / ph.length : null,
+      roll:num(p[c.roll]), pitch:num(p[c.pitch]), yaw:num(p[c.yaw]), battery:num(p[c.bv]),
+      solarI: num(p[c.sl]) === null ? null : (num(p[c.sl]) || 0) + (num(p[c.sr]) || 0), solarV:num(p[c.sv]),
+      temperature:num(p[c.temp]), humidity:num(p[c.hum])});
+  }
+  if (raw.length < 15) throw new Error('Not enough readings in this file (need at least 15).');
+  const useI = raw.some(r => r.solarI !== null && r.solarI !== 0);
+  const t0 = raw[0].up;
+  const rows = raw.map((r, i) => {
+    let rot = 0;
+    const q = raw[i - 1];
+    if (q && r.roll !== null && q.roll !== null){
+      const d = (a, b) => { const x = Math.abs(a - b) % 360; return x > 180 ? 360 - x : x; };
+      rot = Math.max(d(r.roll, q.roll), d(r.pitch, q.pitch), d(r.yaw, q.yaw)) / Math.max(r.up - q.up, 0.1);
+    }
+    return {t: r.up - t0, light:r.light, rotation:rot, battery:r.battery, solar: useI ? r.solarI : r.solarV,
+            temperature:r.temperature, humidity:r.humidity};
+  });
+  const keys = Object.keys(NAMES).filter(k => rows.some(r => r[k] !== null));
+  return {rows, keys};
+}
+
+function learn(normal, keys){
+  const m = {}, s = {};
+  for (const k of keys){
+    const v = normal.map(r => r[k]).filter(x => x !== null);
+    const mean = v.reduce((a, b) => a + b, 0) / v.length;
+    const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(v.length - 1, 1));
+    const floor = (k === 'light' || k === 'solar') ? 0.1 * Math.abs(mean) : MIN_SPREAD[k];
+    m[k] = mean; s[k] = Math.max(sd || 0, floor, 1e-6);
+  }
+  return {m, s};
+}
+
+function diagnose(z, lim){
+  const g = k => z[k] ?? 0;
+  if (g('light') < -lim) return ['Sunlight dropped: eclipse, or sensors covered', 'Save power. No photos until light returns.'];
+  if (g('light') > lim) return ['Sudden burst of light: solar flare', 'Close the solar panels. Open them when it passes.'];
+  if (g('rotation') > lim) return ['Satellite is spinning', 'Stop the spin, then send Calibrate.'];
+  if (g('solar') < -lim) return ['Light is normal but panels make less power: panel fault', 'Move the solar panels. Check the cables.'];
+  if (g('battery') < -lim) return ['Battery dropped', 'Save power: LED off, no photos.'];
+  if (g('temperature') > lim) return ['Temperature rising', 'Reduce activity. Move it out of the heat.'];
+  if (g('temperature') < -lim) return ['Temperature falling', 'Keep the satellite warm.'];
+  if (Math.abs(g('humidity')) > lim) return ['Humidity changed (someone breathing on it?)', 'No action needed.'];
+  return ['Unusual reading', 'Check the satellite.'];
+}
+
+function svgLine(svg, xs, series, opts){
+  const W = svg.clientWidth || 600, H = svg.clientHeight || 240, L = 44, R = 12, Tp = 12, B = 30;
+  const all = series.flatMap(s => s.y.filter(v => v !== null));
+  let lo = opts.lo ?? Math.min(...all), hi = opts.hi ?? Math.max(...all);
+  if (hi - lo < 1e-9){ hi += 1; lo -= 1; }
+  const xMax = Math.max(...xs, 1);
+  const X = x => L + x / xMax * (W - L - R), Y = y => Tp + (1 - (y - lo) / (hi - lo)) * (H - Tp - B);
+  const nice = v => Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2);
+  let out = '';
+  [lo, (lo + hi) / 2, hi].forEach(v => { out += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="12" fill="var(--quiet)">${nice(v)}</text>`; });
+  const steps = W < 520 ? 3 : 6;
+  for (let i = 0; i <= steps; i++){ const v = xMax * i / steps; out += `<text x="${X(v)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === steps ? 'end' : 'middle'}" font-size="12" fill="var(--quiet)">${Math.round(v)} s</text>`; }
+  (opts.bands || []).forEach(b => { out += `<rect x="${X(b.a)}" y="${Tp}" width="${Math.max(X(b.b) - X(b.a), 3)}" height="${H - Tp - B}" fill="var(--bad)" opacity="0.12"/>`; });
+  series.forEach(s => {
+    let d = '', pen = false;
+    s.y.forEach((v, i) => { if (v === null){ pen = false; return; } d += `${pen ? 'L' : 'M'}${X(xs[i]).toFixed(1)} ${Y(v).toFixed(1)}`; pen = true; });
+    out += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2}" ${s.dash ? 'stroke-dasharray="6 5"' : ''} stroke-linejoin="round"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = out;
+}
+
+function runTelemetry(){
+  if (!T) return;
+  const {rows, keys} = T;
+  const a = +nA.value, b = +nB.value;
+  nAtxt.textContent = `${a} s`; nBtxt.textContent = `${b} s`;
+  const normal = rows.filter(r => r.t >= Math.min(a, b) && r.t <= Math.max(a, b));
+  if (normal.length < 10){ learned.innerHTML = '<tr><td>Choose a longer normal time (at least 10 readings).</td></tr>'; return; }
+  const {m, s} = learn(normal, keys);
+  learned.innerHTML = `<thead><tr><th>Sensor</th><th class="n">Normal value</th><th class="n">Normal spread (±)</th></tr></thead><tbody>` +
+    keys.map(k => `<tr><td>${NAMES[k]}</td><td class="n">${m[k].toFixed(2)}</td><td class="n">${s[k].toFixed(2)}</td></tr>`).join('') +
+    `</tbody><caption class="hint" style="caption-side:top;text-align:left">The AI learned from ${normal.length} readings.</caption>`;
+  const lim = +document.getElementById('lim').value;
+  limTxt.textContent = lim;
+  const alerts = [];
+  const score = rows.map(r => {
+    const z = {};
+    keys.forEach(k => { if (r[k] !== null) z[k] = (r[k] - m[k]) / s[k]; });
+    const u = Math.max(0, ...Object.values(z).map(Math.abs));
+    if (u > lim){
+      const [what, todo] = diagnose(z, lim), last = alerts.at(-1);
+      if (last && last.what === what && r.t - last.b <= 10) last.b = r.t;
+      else alerts.push({a: r.t, b: r.t, what, todo});
+    }
+    return Math.min(u, 30);
+  });
+  svgLine(chart, rows.map(r => r.t), [
+    {y: score, color: 'var(--ink)', w: 1.8, label: 'How unusual'},
+    {y: rows.map(() => lim), color: 'var(--accent)', w: 2, dash: true, label: 'Alarm line'}], {lo: 0, bands: alerts});
+  alertBox.innerHTML = alerts.length
+    ? `<div class="verdict no">Alert · ${alerts.length} unusual moment${alerts.length > 1 ? 's' : ''} found</div><div class="scroll"><table><thead><tr><th class="n">Start</th><th class="n">Lasted</th><th>What the AI saw</th><th>What to do</th></tr></thead><tbody>` +
+      alerts.map(x => `<tr><td class="n">${Math.round(x.a)} s</td><td class="n">${Math.max(1, Math.round(x.b - x.a))} s</td><td>${esc(x.what)}</td><td>${esc(x.todo)}</td></tr>`).join('') + '</tbody></table></div>'
+    : '<div class="verdict ok">Nominal · no unusual moments found</div>';
+  drawSensor();
+}
+
+function drawSensor(){
+  if (!T) return;
+  const k = sensorPick.value;
+  svgLine(sensorChart, T.rows.map(r => r.t), [{y: T.rows.map(r => r[k]), color: 'var(--accent)'}], {});
+}
+
+function loadTelemetry(text, name){
+  try {
+    T = parseCSV(text);
+    const end = Math.floor(T.rows.at(-1).t);
+    [nA, nB].forEach(el => el.max = end);
+    nA.value = 0; nB.value = Math.min(60, end);
+    sensorPick.innerHTML = T.keys.map(k => `<option value="${k}">${NAMES[k]}</option>`).join('');
+    csvStatus.textContent = `Loaded ${name}: ${T.rows.length} readings, ${(end / 60).toFixed(1)} minutes`;
+    telSteps.classList.remove('hidden');
+    runTelemetry();
+  } catch (e){ csvStatus.textContent = 'Error: ' + e.message; }
+}
+
+function demoCSV(){
+  const out = ['RTC_Time,ESP32_Uptime,Temperature,Pressure,Humidity,Gas_Resistance,IAQ,IAQ_Accuracy,Roll - X,Pitch - Y,Yaw - Z,PH1,PH2,PH3,PH4,Battery_V,Battery_I,Solar_V,Solar_I_L,Solar_I_R'];
+  let roll = 0, pitch = 0, yaw = 0, temp = 30;
+  const rnd = a => (Math.random() - 0.5) * 2 * a, w = a => ((a + 180) % 360 + 360) % 360 - 180;
+  for (let s = 0; s < 400; s++){
+    let light = 1600 + rnd(40), panel = true, spin = 0;
+    if (s >= 100 && s < 130) light = 40;
+    if (s >= 170 && s < 173) light = 3500;
+    if (s >= 220 && s < 250) spin = 60;
+    if (s >= 290 && s < 320) panel = false;
+    if (s >= 340 && s < 380) temp += 0.1;
+    roll += spin + rnd(0.3); pitch += spin * 0.6; yaw += spin * 0.8;
+    const sol = (panel ? light / 1600 * 60 : 1) + rnd(1);
+    out.push(`N/A,${s + 5},${(temp + rnd(0.1)).toFixed(2)},1008,55,300,50,1,${w(roll).toFixed(1)},${w(pitch).toFixed(1)},${w(yaw).toFixed(1)},${light.toFixed(0)},${(light * 0.9).toFixed(0)},${(light * 0.7).toFixed(0)},${(light * 0.6).toFixed(0)},3.90,-100,${light > 500 ? 5.1 : 0.3},${sol.toFixed(2)},${(sol * 0.95).toFixed(2)}`);
+  }
+  return out.join('\n');
+}
+
+const nA = document.getElementById('nA'), nB = document.getElementById('nB'), nAtxt = document.getElementById('nAtxt'), nBtxt = document.getElementById('nBtxt');
+const learned = document.getElementById('learned'), limTxt = document.getElementById('limTxt'), chart = document.getElementById('chart');
+const alertBox = document.getElementById('alertBox'), sensorPick = document.getElementById('sensorPick'), sensorChart = document.getElementById('sensorChart');
+const csvStatus = document.getElementById('csvStatus'), telSteps = document.getElementById('telSteps');
+[nA, nB, document.getElementById('lim')].forEach(el => el.addEventListener('input', runTelemetry));
+sensorPick.addEventListener('change', drawSensor);
+document.getElementById('demoBtn').addEventListener('click', () => loadTelemetry(demoCSV(), 'Practice mission'));
+document.getElementById('csvFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) f.text().then(t => loadTelemetry(t, f.name)); });
+const csvDrop = document.getElementById('csvDrop');
+csvDrop.addEventListener('dragover', e => { e.preventDefault(); csvDrop.classList.add('over'); });
+csvDrop.addEventListener('dragleave', () => csvDrop.classList.remove('over'));
+csvDrop.addEventListener('drop', e => { e.preventDefault(); csvDrop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) f.text().then(t => loadTelemetry(t, f.name)); });
+
+// =====================================================================
+// CLOUD AI: sort every pixel into cloud or ground, then keep or discard the photo
+// =====================================================================
+const cvOrig = document.getElementById('cvOrig'), cvMask = document.getElementById('cvMask');
+const imgStatus = document.getElementById('imgStatus'), imgSteps = document.getElementById('imgSteps');
+const cloudPct = document.getElementById('cloudPct'), maxCloud = document.getElementById('maxCloud'), maxTxt = document.getElementById('maxTxt');
+const imgVerdict = document.getElementById('imgVerdict'), logBody = document.querySelector('#photoLog tbody'), savedTxt = document.getElementById('saved');
+const teachCount = document.getElementById('teachCount');
+let pix = null, photo = {name: '', bytes: 0}, examples = {cloud: [], ground: []}, mode = null, logRows = [], current = -1;
+
+// Built-in rule before any teaching: bright and nearly white = cloud
+const ruleIsCloud = (r, g, b) => { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx > 170 && (mx - mn) / mx < 0.22; };
+// After teaching: nearest example colour wins (a "nearest neighbour" classifier)
+const nearest = (r, g, b, list) => Math.min(...list.map(e => (r - e[0]) ** 2 + (g - e[1]) ** 2 + (b - e[2]) ** 2));
+
+function classify(){
+  if (!pix) return;
+  const {data, width, height} = pix, out = new ImageData(width, height), taught = examples.cloud.length && examples.ground.length;
+  let clouds = 0, bright = 0;
+  for (let i = 0; i < data.length; i += 4){
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    bright += (r + g + b) / 3;
+    const isCloud = taught ? nearest(r, g, b, examples.cloud) < nearest(r, g, b, examples.ground) : ruleIsCloud(r, g, b);
+    if (isCloud){ clouds++; out.data[i] = 255; out.data[i + 1] = 61; out.data[i + 2] = 180; }
+    else { const v = (r + g + b) / 3 * 0.45; out.data[i] = out.data[i + 1] = out.data[i + 2] = v; }
+    out.data[i + 3] = 255;
+  }
+  cvMask.width = width; cvMask.height = height;
+  cvMask.getContext('2d').putImageData(out, 0, 0);
+  const pct = Math.round(100 * clouds / (width * height)), dark = bright / (width * height) < 40;
+  cloudPct.textContent = pct + '%';
+  const max = +maxCloud.value; maxTxt.textContent = max + '%';
+  const send = !dark && pct <= max;
+  const why = dark ? 'The photo is too dark to see anything.' : send ? `Only ${pct}% cloud. The ground is visible, so this photo is useful.` : `${pct}% cloud. Too much of the ground is hidden.`;
+  imgVerdict.innerHTML = `<div class="verdict ${send ? 'ok' : 'no'}">${send ? 'Send to Earth' : 'Throw away'}<small>${esc(why)}</small></div>`;
+  if (current >= 0){ Object.assign(logRows[current], {pct, dark}); drawLog(); }
+}
+
+function drawLog(){
+  const max = +maxCloud.value;
+  logRows.forEach(r => { r.send = !r.dark && r.pct <= max; });
+  logBody.innerHTML = logRows.map(r => `<tr><td>${esc(r.name)}</td><td class="n">${r.pct}%</td><td>${r.send ? 'Send' : 'Throw away'}</td><td class="n">${(r.bytes / 1024).toFixed(0)} KB</td></tr>`).join('');
+  const saved = logRows.filter(r => !r.send).reduce((a, r) => a + r.bytes, 0), all = logRows.reduce((a, r) => a + r.bytes, 0);
+  savedTxt.textContent = logRows.length ? `The AI saved ${(saved / 1024).toFixed(0)} KB of downlink: ${all ? Math.round(100 * saved / all) : 0}% of the data did not need to be sent.` : '';
+}
+
+function loadImage(blob, name){
+  const url = URL.createObjectURL(blob), img = new Image();
+  img.onload = () => {
+    const scale = Math.min(1, 480 / img.width), w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+    cvOrig.width = w; cvOrig.height = h;
+    const ctx = cvOrig.getContext('2d', {willReadFrequently: true});
+    ctx.drawImage(img, 0, 0, w, h);
+    pix = ctx.getImageData(0, 0, w, h);
+    URL.revokeObjectURL(url);
+    photo = {name, bytes: blob.size};
+    logRows.push({name, bytes: blob.size, pct: 0, dark: false, send: true});
+    current = logRows.length - 1;
+    imgStatus.textContent = `Loaded ${name}`;
+    imgSteps.classList.remove('hidden');
+    classify();
+  };
+  img.onerror = () => { imgStatus.textContent = 'That is not a photo. Try again.'; };
+  img.src = url;
+}
+const nextName = () => `Photo ${logRows.length + 1}`;
+
+// three ways in: paste, drop, choose file
+document.addEventListener('paste', e => {
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+  if (item){ e.preventDefault(); tabs.forEach(([t, p]) => { document.getElementById(t).setAttribute('aria-selected', t === 'tab-img'); document.getElementById(p).classList.toggle('hidden', p !== 'pane-img'); }); loadImage(item.getAsFile(), nextName()); }
+});
+const imgDrop = document.getElementById('imgDrop');
+imgDrop.addEventListener('dragover', e => { e.preventDefault(); imgDrop.classList.add('over'); });
+imgDrop.addEventListener('dragleave', () => imgDrop.classList.remove('over'));
+imgDrop.addEventListener('drop', async e => {
+  e.preventDefault(); imgDrop.classList.remove('over');
+  const f = e.dataTransfer.files[0];
+  if (f) return loadImage(f, f.name);
+  const uri = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain');
+  if (uri && uri.startsWith('data:image')){ const blob = await (await fetch(uri)).blob(); loadImage(blob, nextName()); }
+  else imgStatus.textContent = 'Could not read that. Take a screenshot with Win + Shift + S, then press Ctrl + V here.';
+});
+document.getElementById('imgFile').addEventListener('change', e => { const f = e.target.files[0]; if (f) loadImage(f, f.name); });
+maxCloud.addEventListener('input', classify);
+
+// teaching
+const tc = document.getElementById('teachCloud'), tg = document.getElementById('teachGround');
+const setMode = m => { mode = mode === m ? null : m; tc.setAttribute('aria-pressed', mode === 'cloud'); tg.setAttribute('aria-pressed', mode === 'ground'); cvOrig.style.cursor = mode ? 'crosshair' : 'default'; };
+tc.addEventListener('click', () => setMode('cloud'));
+tg.addEventListener('click', () => setMode('ground'));
+document.getElementById('teachReset').addEventListener('click', () => { examples = {cloud: [], ground: []}; teachCount.textContent = ''; classify(); });
+cvOrig.addEventListener('click', e => {
+  if (!mode || !pix) return;
+  const rect = cvOrig.getBoundingClientRect();
+  const x = Math.floor((e.clientX - rect.left) / rect.width * pix.width), y = Math.floor((e.clientY - rect.top) / rect.height * pix.height);
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++){
+    const xx = Math.min(pix.width - 1, Math.max(0, x + dx)), yy = Math.min(pix.height - 1, Math.max(0, y + dy)), i = (yy * pix.width + xx) * 4;
+    r += pix.data[i]; g += pix.data[i + 1]; b += pix.data[i + 2]; n++;
+  }
+  examples[mode].push([r / n, g / n, b / n]);
+  teachCount.textContent = `${examples.cloud.length} cloud and ${examples.ground.length} ground examples` + (examples.cloud.length && examples.ground.length ? '' : '. Give at least one of each.');
+  const ctx = cvOrig.getContext('2d');
+  ctx.strokeStyle = mode === 'cloud' ? '#ff3db4' : '#2fc46a'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.stroke();
+  classify();
+});
+
+window.addEventListener('resize', () => { if (T) runTelemetry(); });
+}
+</script>
+</body>
+</html>
